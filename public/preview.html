@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>remsdigi — Digital Store Modern</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body {
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+  <!-- KONFIGURASI SUPABASE & ENDPOINT BACKEND (TANPA BOT TOKEN) -->
+  <script>
+    const REMSDIGI_CONFIG = {
+      SUPABASE_URL: "https://xcpeugtyeeciqiouepbu.supabase.co/rest/v1/",
+      SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhjcGV1Z3R5ZWVjaXFpb3VlcGJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NTEyMjQsImV4cCI6MjExMzUyNzIyNH0.dfU-NY4HwbqOqfIyqolhTvRK8WlrKp14b3rRcCjegYM
+",
+      ORDERS_TABLE: "orders",
+      PRODUCTS_TABLE: "catalog_products",
+      VARIANTS_TABLE: "catalog_variants",
+      PROOF_BUCKET: "payment-proofs",
+      ORDER_WEBHOOK_ENDPOINT: ""
+    };
+  </script>
+
+  <!-- TOAST -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-[90] rounded-xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl"></div>
+
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+      <button onclick="switchView('store')" class="flex items-center gap-2.5 text-left">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-lg font-black text-white shadow-sm">
+          R
+        </div>
+        <div>
+          <div class="text-lg font-extrabold leading-none tracking-tight">
+            rems<span class="text-blue-600">digi</span>
+          </div>
+          <div class="mt-0.5 text-[11px] font-medium text-slate-500">Digital Store Terpercaya</div>
+        </div>
+      </button>
+
+      <nav class="flex items-center gap-1.5 sm:gap-2">
+        <button id="nav-store" onclick="switchView('store')" class="rounded-xl px-3 py-2 text-xs sm:text-sm font-bold bg-blue-50 text-blue-700">
+          Katalog
+        </button>
+        <button id="nav-history" onclick="switchView('history')" class="rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100">
+          Riwayat
+        </button>
+        <button onclick="openCart()" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-slate-800">
+          <span>Keranjang</span>
+          <span id="cartCountBadge" class="rounded-full bg-blue-500 px-2 py-0.5 text-[11px] font-black text-white">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+    <!-- VIEW 1: KATALOG -->
+    <section id="view-store" class="space-y-6">
+      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 p-6 text-white shadow-lg sm:p-10">
+        <div class="max-w-2xl space-y-3">
+          <div class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-blue-100 ring-1 ring-white/20">
+            Proses Cepat • Riwayat Lintas Perangkat
+          </div>
+          <h1 class="text-2xl font-extrabold tracking-tight sm:text-4xl">
+            Solusi Digital remsdigi dalam Satu Tempat
+          </h1>
+          <p class="text-sm leading-relaxed text-blue-100/90 sm:text-base">
+            Aplikasi Premium, Kebutuhan Sosial Media (Kebsos), dan Topup Game &amp; E-Wallet dengan alur detail produk, keranjang, checkout QRIS/Bank/E-Wallet, serta pelacakan status.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div id="categoryTabs" class="flex gap-2 overflow-x-auto pb-1"></div>
+        <div class="flex gap-2">
+          <input
+            id="searchInput"
+            oninput="renderProducts()"
+            type="text"
+            placeholder="Cari YouTube, TikTok, ML..."
+            class="w-full md:w-72 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+          />
+          <button
+            onclick="loadCatalogFromSupabase(true)"
+            class="shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            🔎
+          </button>
+        </div>
+      </div>
+
+      <div id="catalogStatusNote" class="hidden rounded-xl bg-blue-50 px-4 py-2.5 text-xs font-semibold text-blue-800 ring-1 ring-blue-200"></div>
+      <div id="productGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
+    </section>
+
+    <!-- VIEW 2: CHECKOUT -->
+    <section id="view-checkout" class="hidden mx-auto max-w-4xl space-y-6">
+      <button onclick="switchView('store')" class="text-sm font-bold text-slate-600 hover:text-slate-900">
+        ← Kembali ke Katalog
+      </button>
+
+      <div id="checkoutSuccessBox" class="hidden rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10 space-y-4"></div>
+
+      <form id="checkoutForm" onsubmit="submitOrder(event)" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div class="space-y-5 lg:col-span-7">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-900">1. Metode Pembayaran</h2>
+            <div id="paymentMethodButtons" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"></div>
+            <div id="paymentInstructionBox" class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"></div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-900">2. Gmail &amp; Bukti Transfer (Wajib)</h2>
+            <div>
+              <label class="mb-1.5 block text-sm font-bold text-slate-800">
+                Gmail Pembeli <span class="text-rose-500">*</span>
+              </label>
+              <input
+                id="customerEmail"
+                oninput="validateCheckoutButton()"
+                type="email"
+                required
+                placeholder="nama@gmail.com"
+                class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+              />
+              <p class="mt-1 text-xs text-slate-500">
+                Digunakan untuk pengiriman data pesanan dan membuka riwayat lintas perangkat.
+              </p>
+            </div>
+
+            <div>
+              <label class="mb-1.5 block text-sm font-bold text-slate-800">
+                Foto Bukti Transfer <span class="text-rose-500">*</span>
+              </label>
+              <input
+                id="proofFileInput"
+                onchange="handleProofChange()"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                required
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm"
+              />
+              <img id="proofPreview" class="hidden mt-3 max-h-52 rounded-xl border border-slate-200 object-contain" alt="Preview bukti transfer" />
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="sticky top-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 space-y-4">
+            <h2 class="text-lg font-extrabold text-slate-900">Ringkasan Pesanan</h2>
+            <div id="checkoutItemsList" class="divide-y divide-slate-100 text-sm"></div>
+            <div class="flex items-center justify-between border-t border-slate-200 pt-3">
+              <span class="text-sm font-semibold text-slate-600">Total</span>
+              <span id="checkoutTotalText" class="text-xl font-black text-blue-700">Rp0</span>
+            </div>
+            <p id="checkoutErrorText" class="hidden rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700 ring-1 ring-rose-200"></p>
+            <button
+              id="payButton"
+              type="submit"
+              disabled
+              class="w-full cursor-not-allowed rounded-xl bg-slate-200 py-3.5 text-sm font-extrabold text-slate-500"
+            >
+              Sudah Bayar
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- VIEW 3: RIWAYAT -->
+    <section id="view-history" class="hidden mx-auto max-w-4xl space-y-5">
+      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 space-y-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-900 sm:text-2xl">Riwayat Transaksi</h2>
+          <p class="mt-1 text-sm text-slate-500">
+            Cari dengan Gmail saat checkout atau Nomor Order (contoh: <span class="font-mono">orderan9825</span>).
+          </p>
+        </div>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+          <input id="historyEmailInput" type="email" placeholder="Gmail pembelian" class="rounded-xl border border-slate-300 px-4 py-3 text-sm sm:col-span-5" />
+          <input id="historyCodeInput" type="text" placeholder="No. Order (orderan9825)" class="rounded-xl border border-slate-300 px-4 py-3 text-sm sm:col-span-4" />
+          <button onclick="searchHistory()" class="rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white hover:bg-slate-800 sm:col-span-3">
+            Cari
+          </button>
+        </div>
+      </div>
+      <div id="historyResults" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- MODAL DETAIL PRODUK & VARIAN -->
+  <div id="productModal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-3 backdrop-blur-sm sm:items-center sm:p-6">
+    <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div class="flex items-center justify-between bg-slate-900 p-5 text-white">
+        <div>
+          <div id="modalCategory" class="text-xs font-semibold text-blue-300"></div>
+          <h3 id="modalTitle" class="text-xl font-extrabold"></h3>
+        </div>
+        <button onclick="closeProductModal()" class="rounded-xl bg-white/15 px-3 py-1.5 text-sm font-bold hover:bg-white/25">
+          Tutup
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <div id="modalDetailSection" class="space-y-4">
+          <img id="modalImage" class="hidden max-h-56 w-full rounded-2xl border border-slate-200 object-cover" alt="Foto produk" />
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Deskripsi</h4>
+            <p id="modalDescription" class="mt-1.5 text-sm leading-relaxed text-slate-700"></p>
+          </div>
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Syarat &amp; Ketentuan</h4>
+            <ul id="modalTerms" class="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700"></ul>
+          </div>
+        </div>
+
+        <div id="modalVariantSection" class="hidden space-y-4">
+          <button onclick="backToDetailSection()" class="text-xs font-bold text-blue-600 hover:underline">
+            ← Kembali ke Deskripsi
+          </button>
+          <div id="variantControls" class="space-y-3"></div>
+          <div id="targetControls" class="grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+          <p id="variantError" class="hidden rounded-xl bg-rose-50 p-3 text-xs font-semibold text-rose-700 ring-1 ring-rose-200"></p>
+        </div>
+      </div>
+
+      <div id="modalFooterDetail" class="grid grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50 p-4">
+        <button onclick="showVariantPicker('cart')" class="rounded-xl border-2 border-blue-600 bg-white py-3 text-sm font-bold text-blue-600 hover:bg-blue-50">
+          Masukkan Keranjang
+        </button>
+        <button onclick="showVariantPicker('buy')" class="rounded-xl bg-blue-600 py-3 text-sm font-bold text-white hover:bg-blue-700">
+          Beli Sekarang
+        </button>
+      </div>
+
+      <div id="modalFooterVariant" class="hidden flex items-center justify-between gap-4 border-t border-slate-200 bg-slate-50 p-4">
+        <div>
+          <div class="text-xs text-slate-500">Harga Varian</div>
+          <div id="variantPricePreview" class="text-lg font-black text-blue-700">Rp0</div>
+        </div>
+        <button onclick="confirmVariant()" class="rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white hover:bg-blue-700">
+          Konfirmasi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRAWER KERANJANG -->
+  <div id="cartDrawer" class="hidden fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-sm">
+    <div class="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 p-4">
+        <h3 class="text-base font-extrabold">Keranjang Belanja</h3>
+        <button onclick="closeCart()" class="rounded-lg bg-slate-100 px-3 py-1 text-sm font-bold hover:bg-slate-200">Tutup</button>
+      </div>
+      <div id="cartItemsList" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      <div class="border-t border-slate-200 bg-slate-50 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-600">Subtotal</span>
+          <span id="cartSubtotalText" class="text-lg font-black">Rp0</span>
+        </div>
+        <button onclick="goCheckoutFromCart()" class="w-full rounded-xl bg-blue-600 py-3 text-sm font-extrabold text-white hover:bg-blue-700">
+          Checkout Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
+    © <span id="yearText"></span> <strong>remsdigi</strong> — Digital Store
+  </footer>
+
+  <script>
+    const CATEGORIES = [
+      { id: "all", label: "Semua" },
+      { id: "aplikasi-premium", label: "Aplikasi Premium" },
+      { id: "kebsos", label: "Kebsos" },
+      { id: "topup", label: "Topup" }
+    ];
+
+    const FALLBACK_PRODUCTS = [
+      {
+        id: "youtube", category: "aplikasi-premium", categoryLabel: "Aplikasi Premium",
+        name: "YouTube Premium", badge: "Terlaris", icon: "YT", imageUrl: "",
+        description: "Bebas iklan, putar latar belakang, dan YouTube Music.",
+        terms: ["Aktivasi invite ke Gmail pembeli.", "Garansi sesuai durasi paket."],
+        variants: [
+          { id: "yt-1", label: "1 Bulan", price: 15000 },
+          { id: "yt-2", label: "2 Bulan", price: 28000 },
+          { id: "yt-3", label: "3 Bulan", price: 40000 }
+        ]
+      },
+      {
+        id: "netflix", category: "aplikasi-premium", categoryLabel: "Aplikasi Premium",
+        name: "Netflix Premium", badge: "Favorit", icon: "NF", imageUrl: "",
+        description: "Kualitas 4K UHD, profil sharing/private bergaransi.",
+        terms: ["Dilarang mengganti password akun sharing.", "Detail dikirim via Gmail."],
+        variants: [
+          { id: "nf-1", label: "1 Bulan Sharing", price: 32000 },
+          { id: "nf-3", label: "3 Bulan Sharing", price: 85000 }
+        ]
+      },
+      {
+        id: "spotify", category: "aplikasi-premium", categoryLabel: "Aplikasi Premium",
+        name: "Spotify Premium", badge: "Hemat", icon: "SP", imageUrl: "",
+        description: "Musik tanpa iklan dan mode offline.",
+        terms: ["Invite family atau akun baru.", "Garansi aktif penuh."],
+        variants: [
+          { id: "sp-1", label: "1 Bulan", price: 18000 },
+          { id: "sp-3", label: "3 Bulan", price: 48000 }
+        ]
+      },
+      {
+        id: "capcut", category: "aplikasi-premium", categoryLabel: "Aplikasi Premium",
+        name: "CapCut Pro", badge: "Kreator", icon: "CC", imageUrl: "",
+        description: "Akses fitur Pro dan ekspor tanpa watermark.",
+        terms: ["Sesuai ketentuan paket.", "Detail dikirim via Gmail."],
+        variants: [
+          { id: "cc-1", label: "1 Bulan", price: 20000 },
+          { id: "cc-3", label: "3 Bulan", price: 55000 }
+        ]
+      },
+      {
+        id: "kebsos-tiktok", category: "kebsos", categoryLabel: "Kebsos",
+        name: "TikTok Kebsos", badge: "Cepat", icon: "TT", imageUrl: "",
+        description: "Layanan Followers, Likes, dan Views TikTok tanpa password.",
+        terms: ["Akun/video wajib publik.", "Salah link bukan tanggung jawab toko."],
+        serviceTypes: [
+          { id: "followers", label: "Followers", per100: 12000 },
+          { id: "likes", label: "Likes", per100: 5000 },
+          { id: "views", label: "Views", per100: 2500 }
+        ],
+        quantities: [100, 200, 300, 500, 1000],
+        targetLabel: "Username / Link Video TikTok",
+        targetPlaceholder: "@username atau https://vt.tiktok.com/..."
+      },
+      {
+        id: "kebsos-ig", category: "kebsos", categoryLabel: "Kebsos",
+        name: "Instagram Kebsos", badge: "Populer", icon: "IG", imageUrl: "",
+        description: "Layanan Followers, Likes, dan Views Instagram.",
+        terms: ["Akun wajib publik selama proses.", "Tanpa password."],
+        serviceTypes: [
+          { id: "followers", label: "Followers", per100: 14000 },
+          { id: "likes", label: "Likes", per100: 4500 },
+          { id: "views", label: "Views", per100: 3000 }
+        ],
+        quantities: [100, 200, 300, 500, 1000],
+        targetLabel: "Username / Link Postingan IG",
+        targetPlaceholder: "@username atau link postingan"
+      },
+      {
+        id: "topup-ml", category: "topup", categoryLabel: "Topup",
+        name: "Mobile Legends", badge: "Instan", icon: "ML", imageUrl: "",
+        description: "Topup Diamond & Weekly Diamond Pass resmi.",
+        terms: ["Cek kembali User ID dan Server ID.", "Proses setelah verifikasi."],
+        requiresServer: true,
+        targetLabel: "User ID", targetPlaceholder: "123456789",
+        serverLabel: "Server ID", serverPlaceholder: "2045",
+        variants: [
+          { id: "ml-86", label: "86 Diamonds", price: 21000 },
+          { id: "ml-172", label: "172 Diamonds", price: 41000 },
+          { id: "ml-wdp", label: "Weekly Diamond Pass", price: 29000 }
+        ]
+      },
+      {
+        id: "topup-dana", category: "topup", categoryLabel: "Topup",
+        name: "Saldo E-Wallet DANA", badge: "24J", icon: "DN", imageUrl: "",
+        description: "Isi ulang saldo DANA cepat ke nomor tujuan.",
+        terms: ["Nomor wajib aktif di DANA.", "Konfirmasi lewat Gmail."],
+        requiresServer: false,
+        targetLabel: "Nomor HP DANA", targetPlaceholder: "081234567890",
+        variants: [
+          { id: "dn-10", label: "Saldo Rp10.000", price: 12000 },
+          { id: "dn-50", label: "Saldo Rp50.000", price: 52000 },
+          { id: "dn-100", label: "Saldo Rp100.000", price: 102000 }
+        ]
+      }
+    ];
+
+    const PAYMENT_METHODS = [
+      {
+        id: "qris-gopay",
+        label: "QRIS GoPay",
+        accountName: "REMSDIGI DIGITAL STORE",
+        accountNumber: "ID1020304050607",
+        detail: "Scan QRIS GoPay menggunakan aplikasi e-wallet atau mobile banking.",
+        qr: "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=REMSDIGI-QRIS-GOPAY"
+      },
+      {
+        id: "bank-bca",
+        label: "Transfer Bank BCA",
+        accountName: "Rama Remsdigi",
+        accountNumber: "1234567890",
+        detail: "Transfer sesuai total pesanan ke rekening BCA di atas."
+      },
+      {
+        id: "ewallet-dana",
+        label: "E-Wallet DANA",
+        accountName: "Rama Remsdigi",
+        accountNumber: "085199239420",
+        detail: "Kirim saldo DANA ke nomor di atas lalu unggah bukti."
+      },
+      {
+        id: "ewallet-gopay",
+        label: "E-Wallet GoPay",
+        accountName: "Rama Remsdigi",
+        accountNumber: "085199239420",
+        detail: "Kirim saldo GoPay ke nomor di atas lalu unggah bukti."
+      }
+    ];
+
+    let products = [...FALLBACK_PRODUCTS];
+    let activeCategory = "all";
+    let activeProduct = null;
+    let intentMode = "buy";
+    let selectedVariantId = "";
+    let selectedService = "followers";
+    let selectedQty = 100;
+    let cart = [];
+    let checkoutItems = [];
+    let selectedPayment = PAYMENT_METHODS[0].id;
+    let proofFileObj = null;
+    let toastTimer = null;
+
+    const rupiah = (n) =>
+      new Intl.NumberFormat("id-ID", {
+        style: "currency",
+        currency: "IDR",
+        maximumFractionDigits: 0
+      }).format(Number(n || 0));
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add("hidden"), 2800);
+    }
+
+    function copyText(text, label) {
+      navigator.clipboard?.writeText(text);
+      showToast(`${label} disalin`);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function init() {
+      document.getElementById("yearText").textContent = new Date().getFullYear();
+      renderCategoryTabs();
+      renderProducts();
+      renderPaymentMethods();
+      updateCartBadge();
+      loadCatalogFromSupabase(false);
+    }
+
+    function switchView(view) {
+      ["store", "checkout", "history"].forEach((v) => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
+        const nav = document.getElementById("nav-" + v);
+        if (nav) {
+          nav.className =
+            v === view
+              ? "rounded-xl px-3 py-2 text-xs sm:text-sm font-bold bg-blue-50 text-blue-700"
+              : "rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100";
+        }
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function loadCatalogFromSupabase(showFeedback) {
+      const note = document.getElementById("catalogStatusNote");
+      if (!REMSDIGI_CONFIG.SUPABASE_URL || !REMSDIGI_CONFIG.SUPABASE_ANON_KEY) {
+        if (showFeedback) showToast("Mode katalog bawaan aktif (Supabase belum diisi)");
+        return;
+      }
+
+      try {
+        const res = await fetch(
+          `${REMSDIGI_CONFIG.SUPABASE_URL}/rest/v1/${REMSDIGI_CONFIG.PRODUCTS_TABLE}?select=*,${REMSDIGI_CONFIG.VARIANTS_TABLE}(*)&is_active=eq.true&order=created_at.desc`,
+          {
+            headers: {
+              apikey: REMSDIGI_CONFIG.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${REMSDIGI_CONFIG.SUPABASE_ANON_KEY}`
+            }
+          }
+        );
+        if (!res.ok) throw new Error("fetch failed");
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          products = rows.map((r) => {
+            const catLabel =
+              r.category === "kebsos"
+                ? "Kebsos"
+                : r.category === "topup"
+                ? "Topup"
+                : "Aplikasi Premium";
+            const variants = Array.isArray(r[REMSDIGI_CONFIG.VARIANTS_TABLE])
+              ? r[REMSDIGI_CONFIG.VARIANTS_TABLE].map((v) => ({
+                  id: v.id,
+                  label: v.label,
+                  price: Number(v.price || 0)
+                }))
+              : [];
+            return {
+              id: r.id,
+              category: r.category,
+              categoryLabel: catLabel,
+              name: r.name,
+              badge: r.badge || "Aktif",
+              icon: (r.name || "RD").slice(0, 2).toUpperCase(),
+              imageUrl: r.image_url || "",
+              description: r.description || r.subtitle || "",
+              terms: Array.isArray(r.terms) && r.terms.length ? r.terms : ["Sesuai ketentuan toko."],
+              requiresServer: Boolean(r.requires_server),
+              targetLabel: r.target_label || "Target / ID",
+              targetPlaceholder: "Masukkan tujuan",
+              serverLabel: r.server_label || "Server ID",
+              serverPlaceholder: "Masukkan server",
+              variants: variants.length ? variants : [{ id: r.id + "-def", label: "Standar", price: 10000 }]
+            };
+          });
+          renderProducts();
+          note.textContent = "Katalog tersinkronisasi dari database Supabase.";
+          note.classList.remove("hidden");
+          if (showFeedback) showToast("Katalog berhasil disinkronkan");
+        }
+      } catch (_) {
+        if (showFeedback) showToast("Gagal sync Supabase, memakai katalog bawaan");
+      }
+    }
+
+    function renderCategoryTabs() {
+      const el = document.getElementById("categoryTabs");
+      el.innerHTML = CATEGORIES.map(
+        (c) => `
+          <button onclick="setCategory('${c.id}')" class="whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+            activeCategory === c.id
+              ? "bg-blue-600 text-white shadow-sm"
+              : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+          }">${c.label}</button>
+        `
+      ).join("");
+    }
+
+    function setCategory(cat) {
+      activeCategory = cat;
+      renderCategoryTabs();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
+      const list = products.filter((p) => {
+        const okCat = activeCategory === "all" || p.category === activeCategory;
+        const okQ =
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.categoryLabel.toLowerCase().includes(q) ||
+          p.description.toLowerCase().includes(q);
+        return okCat && okQ;
+      });
+
+      const grid = document.getElementById("productGrid");
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">Produk tidak ditemukan.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list
+        .map((p) => {
+          const minPrice =
+            p.category === "kebsos" && p.serviceTypes?.length
+              ? (p.serviceTypes[0].per100 * p.quantities[0]) / 100
+              : Math.min(...(p.variants || [{ price: 0 }]).map((v) => v.price));
+
+          const visual = p.imageUrl
+            ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="h-32 w-full rounded-xl object-cover" />`
+            : `<div class="flex h-20 items-center justify-between rounded-xl bg-gradient-to-br from-slate-800 to-blue-700 px-4 text-white">
+                 <span class="text-xl font-black">${escapeHtml(p.icon || "RD")}</span>
+                 <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold">${escapeHtml(p.badge)}</span>
+               </div>`;
+
+          return `
+            <button onclick="openProduct('${p.id}')" class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-500 hover:shadow-md">
+              ${visual}
+              <span class="mt-3 text-[11px] font-bold uppercase tracking-wider text-blue-600">${escapeHtml(p.categoryLabel)}</span>
+              <h3 class="mt-0.5 text-base font-extrabold text-slate-900">${escapeHtml(p.name)}</h3>
+              <p class="mt-1 flex-1 text-xs leading-relaxed text-slate-500">${escapeHtml(p.description)}</p>
+              <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                <span class="text-[11px] text-slate-400">Mulai dari</span>
+                <span class="text-sm font-extrabold text-slate-900">${rupiah(minPrice)}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    function openProduct(id) {
+      activeProduct = products.find((p) => String(p.id) === String(id));
+      if (!activeProduct) return;
+
+      document.getElementById("modalCategory").textContent = activeProduct.categoryLabel;
+      document.getElementById("modalTitle").textContent = activeProduct.name;
+      document.getElementById("modalDescription").textContent = activeProduct.description;
+      document.getElementById("modalTerms").innerHTML = (activeProduct.terms || [])
+        .map((t) => `<li>${escapeHtml(t)}</li>`)
+        .join("");
+
+      const img = document.getElementById("modalImage");
+      if (activeProduct.imageUrl) {
+        img.src = activeProduct.imageUrl;
+        img.classList.remove("hidden");
+      } else {
+        img.classList.add("hidden");
+      }
+
+      backToDetailSection();
+      document.getElementById("productModal").classList.remove("hidden");
+    }
+
+    function closeProductModal() {
+      document.getElementById("productModal").classList.add("hidden");
+    }
+
+    function backToDetailSection() {
+      document.getElementById("modalDetailSection").classList.remove("hidden");
+      document.getElementById("modalVariantSection").classList.add("hidden");
+      document.getElementById("modalFooterDetail").classList.remove("hidden");
+      document.getElementById("modalFooterVariant").classList.add("hidden");
+      document.getElementById("variantError").classList.add("hidden");
+    }
+
+    function showVariantPicker(mode) {
+      intentMode = mode;
+      document.getElementById("modalDetailSection").classList.add("hidden");
+      document.getElementById("modalVariantSection").classList.remove("hidden");
+      document.getElementById("modalFooterDetail").classList.add("hidden");
+      document.getElementById("modalFooterVariant").classList.remove("hidden");
+
+      const vc = document.getElementById("variantControls");
+      const tc = document.getElementById("targetControls");
+      tc.innerHTML = "";
+
+      if (activeProduct.category === "kebsos" && activeProduct.serviceTypes?.length) {
+        selectedService = activeProduct.serviceTypes[0].id;
+        selectedQty = activeProduct.quantities[0];
+        vc.innerHTML = `
+          <div>
+            <div class="mb-1.5 text-xs font-bold text-slate-700">1. Jenis Layanan</div>
+            <div class="flex flex-wrap gap-2">
+              ${activeProduct.serviceTypes
+                .map(
+                  (s) =>
+                    `<button type="button" onclick="pickService('${s.id}')" id="srv-${s.id}" class="rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                      s.id === selectedService ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-700"
+                    }">${escapeHtml(s.label)}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+          <div>
+            <div class="mb-1.5 text-xs font-bold text-slate-700">2. Jumlah / Paket</div>
+            <div class="flex flex-wrap gap-2">
+              ${activeProduct.quantities
+                .map(
+                  (q) =>
+                    `<button type="button" onclick="pickQty(${q})" id="qty-${q}" class="rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                      q === selectedQty ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-700"
+                    }">${q}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+        tc.innerHTML = `
+          <div class="sm:col-span-2">
+            <label class="mb-1 block text-xs font-bold text-slate-700">${escapeHtml(activeProduct.targetLabel)} *</label>
+            <input id="targetInput" type="text" placeholder="${escapeHtml(activeProduct.targetPlaceholder || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+          </div>
+        `;
+      } else {
+        selectedVariantId = activeProduct.variants[0].id;
+        vc.innerHTML = `
+          <div class="mb-1.5 text-xs font-bold text-slate-700">Pilih Varian</div>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            ${activeProduct.variants
+              .map(
+                (v) =>
+                  `<button type="button" onclick="pickVariant('${v.id}')" id="var-${v.id}" class="flex items-center justify-between rounded-xl border p-3 text-left text-xs font-bold ${
+                    v.id === selectedVariantId ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
+                  }"><span>${escapeHtml(v.label)}</span><span>${rupiah(v.price)}</span></button>`
+              )
+              .join("")}
+          </div>
+        `;
+        if (activeProduct.category === "topup") {
+          tc.innerHTML = `
+            <div class="${activeProduct.requiresServer ? "" : "sm:col-span-2"}">
+              <label class="mb-1 block text-xs font-bold text-slate-700">${escapeHtml(activeProduct.targetLabel)} *</label>
+              <input id="targetInput" type="text" placeholder="${escapeHtml(activeProduct.targetPlaceholder || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+            </div>
+            ${
+              activeProduct.requiresServer
+                ? `<div>
+                     <label class="mb-1 block text-xs font-bold text-slate-700">${escapeHtml(activeProduct.serverLabel)} *</label>
+                     <input id="serverInput" type="text" placeholder="${escapeHtml(activeProduct.serverPlaceholder || "")}" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+                   </div>`
+                : ""
+            }
+          `;
+        }
+      }
+      updateVariantPricePreview();
+    }
+
+    function pickService(id) {
+      selectedService = id;
+      activeProduct.serviceTypes.forEach((s) => {
+        const b = document.getElementById("srv-" + s.id);
+        b.className =
+          "rounded-xl border px-3.5 py-2 text-xs font-bold " +
+          (s.id === id ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 text-slate-700");
+      });
+      updateVariantPricePreview();
+    }
+
+    function pickQty(q) {
+      selectedQty = q;
+      activeProduct.quantities.forEach((x) => {
+        const b = document.getElementById("qty-" + x);
+        b.className =
+          "rounded-xl border px-3.5 py-2 text-xs font-bold " +
+          (x === q ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-700");
+      });
+      updateVariantPricePreview();
+    }
+
+    function pickVariant(id) {
+      selectedVariantId = id;
+      activeProduct.variants.forEach((v) => {
+        const b = document.getElementById("var-" + v.id);
+        b.className =
+          "flex items-center justify-between rounded-xl border p-3 text-left text-xs font-bold " +
+          (v.id === id ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200");
+      });
+      updateVariantPricePreview();
+    }
+
+    function getCurrentVariant() {
+      if (activeProduct.category === "kebsos" && activeProduct.serviceTypes?.length) {
+        const srv = activeProduct.serviceTypes.find((s) => s.id === selectedService) || activeProduct.serviceTypes[0];
+        return { label: `${srv.label} - ${selectedQty}`, price: (srv.per100 * selectedQty) / 100 };
+      }
+      const v = activeProduct.variants.find((x) => String(x.id) === String(selectedVariantId)) || activeProduct.variants[0];
+      return { label: v.label, price: v.price };
+    }
+
+    function updateVariantPricePreview() {
+      document.getElementById("variantPricePreview").textContent = rupiah(getCurrentVariant().price);
+    }
+
+    function confirmVariant() {
+      const errEl = document.getElementById("variantError");
+      errEl.classList.add("hidden");
+      const target = (document.getElementById("targetInput")?.value || "").trim();
+      const server = (document.getElementById("serverInput")?.value || "").trim();
+
+      if ((activeProduct.category === "kebsos" || activeProduct.category === "topup") && !target) {
+        errEl.textContent = "Tujuan / ID wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      if (activeProduct.requiresServer && !server) {
+        errEl.textContent = "Server ID wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const v = getCurrentVariant();
+      const item = {
+        key: `${activeProduct.id}-${v.label}-${target}-${server}`,
+        productName: activeProduct.name,
+        variantLabel: v.label,
+        price: v.price,
+        quantity: 1,
+        target,
+        server
+      };
+
+      closeProductModal();
+      if (intentMode === "buy") {
+        checkoutItems = [item];
+        openCheckoutView();
+      } else {
+        const existing = cart.find((c) => c.key === item.key);
+        if (existing) existing.quantity += 1;
+        else cart.push(item);
+        updateCartBadge();
+        showToast(`${activeProduct.name} masuk keranjang`);
+        openCart();
+      }
+    }
+
+    function openCart() {
+      renderCart();
+      document.getElementById("cartDrawer").classList.remove("hidden");
+    }
+
+    function closeCart() {
+      document.getElementById("cartDrawer").classList.add("hidden");
+    }
+
+    function renderCart() {
+      const list = document.getElementById("cartItemsList");
+      if (!cart.length) {
+        list.innerHTML = `<p class="py-10 text-center text-sm text-slate-500">Keranjang masih kosong.</p>`;
+        document.getElementById("cartSubtotalText").textContent = rupiah(0);
+        return;
+      }
+      list.innerHTML = cart
+        .map(
+          (c, i) => `
+            <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+              <div>
+                <div class="text-sm font-bold">${escapeHtml(c.productName)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(c.variantLabel)} ${c.target ? "• " + escapeHtml(c.target) : ""}</div>
+                <div class="mt-1 text-xs font-extrabold text-blue-700">${rupiah(c.price * c.quantity)}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="changeQty(${i}, -1)" class="h-7 w-7 rounded-lg bg-slate-100 font-bold">-</button>
+                <span class="px-1 text-xs font-bold">${c.quantity}</span>
+                <button onclick="changeQty(${i}, 1)" class="h-7 w-7 rounded-lg bg-slate-100 font-bold">+</button>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+      document.getElementById("cartSubtotalText").textContent = rupiah(
+        cart.reduce((s, x) => s + x.price * x.quantity, 0)
+      );
+    }
+
+    function changeQty(index, delta) {
+      cart[index].quantity += delta;
+      if (cart[index].quantity <= 0) cart.splice(index, 1);
+      updateCartBadge();
+      renderCart();
+    }
+
+    function updateCartBadge() {
+      document.getElementById("cartCountBadge").textContent = cart.reduce((s, x) => s + x.quantity, 0);
+    }
+
+    function goCheckoutFromCart() {
+      if (!cart.length) return;
+      checkoutItems = cart.map((x) => ({ ...x }));
+      closeCart();
+      openCheckoutView();
+    }
+
+    function openCheckoutView() {
+      document.getElementById("checkoutSuccessBox").classList.add("hidden");
+      document.getElementById("checkoutForm").classList.remove("hidden");
+      document.getElementById("checkoutItemsList").innerHTML = checkoutItems
+        .map(
+          (c) => `
+            <div class="flex justify-between py-2">
+              <div>
+                <div class="font-bold">${escapeHtml(c.productName)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(c.variantLabel)} x${c.quantity}</div>
+              </div>
+              <div class="font-bold">${rupiah(c.price * c.quantity)}</div>
+            </div>
+          `
+        )
+        .join("");
+      document.getElementById("checkoutTotalText").textContent = rupiah(
+        checkoutItems.reduce((s, x) => s + x.price * x.quantity, 0)
+      );
+      validateCheckoutButton();
+      switchView("checkout");
+    }
+
+    function renderPaymentMethods() {
+      document.getElementById("paymentMethodButtons").innerHTML = PAYMENT_METHODS.map(
+        (m) => `
+          <button type="button" onclick="selectPayment('${m.id}')" class="rounded-xl border p-3 text-left text-sm font-bold ${
+            m.id === selectedPayment ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200"
+          }">${escapeHtml(m.label)}</button>
+        `
+      ).join("");
+      renderPaymentInstruction();
+    }
+
+    function selectPayment(id) {
+      selectedPayment = id;
+      renderPaymentMethods();
+    }
+
+    function renderPaymentInstruction() {
+      const m = PAYMENT_METHODS.find((x) => x.id === selectedPayment) || PAYMENT_METHODS[0];
+      document.getElementById("paymentInstructionBox").innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-900">${escapeHtml(m.label)}</div>
+            <div class="text-xs text-slate-500">A/N ${escapeHtml(m.accountName)}</div>
+          </div>
+          <button type="button" onclick="copyText('${m.accountNumber}', 'Nomor/Kode')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">
+            Salin ${escapeHtml(m.accountNumber)}
+          </button>
+        </div>
+        <p class="mt-2 text-xs text-slate-600">${escapeHtml(m.detail)}</p>
+        ${m.qr ? `<img src="${m.qr}" alt="QRIS" class="mt-3 h-44 w-44 rounded-xl border bg-white p-2 object-contain" />` : ""}
+      `;
+    }
+
+    function handleProofChange() {
+      const file = document.getElementById("proofFileInput").files?.[0];
+      proofFileObj = file || null;
+      const img = document.getElementById("proofPreview");
+      if (!file) {
+        img.classList.add("hidden");
+        validateCheckoutButton();
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast("Ukuran foto maksimal 5 MB");
+        proofFileObj = null;
+        img.classList.add("hidden");
+        validateCheckoutButton();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.src = reader.result;
+        img.classList.remove("hidden");
+        validateCheckoutButton();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function validateCheckoutButton() {
+      const email = (document.getElementById("customerEmail").value || "").trim();
+      const ok = email.includes("@") && email.includes(".") && !!proofFileObj && checkoutItems.length > 0;
+      const btn = document.getElementById("payButton");
+      btn.disabled = !ok;
+      btn.className = ok
+        ? "w-full cursor-pointer rounded-xl bg-blue-600 py-3.5 text-sm font-extrabold text-white hover:bg-blue-700"
+        : "w-full cursor-not-allowed rounded-xl bg-slate-200 py-3.5 text-sm font-extrabold text-slate-500";
+    }
+
+    async function uploadProofToSupabase(orderCode, file) {
+      if (!REMSDIGI_CONFIG.SUPABASE_URL || !REMSDIGI_CONFIG.SUPABASE_ANON_KEY) return "";
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${orderCode}-${Date.now()}.${ext}`;
+      const res = await fetch(
+        `${REMSDIGI_CONFIG.SUPABASE_URL}/storage/v1/object/${REMSDIGI_CONFIG.PROOF_BUCKET}/${path}`,
+        {
+          method: "POST",
+          headers: {
+            apikey: REMSDIGI_CONFIG.SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${REMSDIGI_CONFIG.SUPABASE_ANON_KEY}`,
+            "Content-Type": file.type || "image/jpeg"
+          },
+          body: file
+        }
+      );
+      if (!res.ok) return "";
+      return `${REMSDIGI_CONFIG.SUPABASE_URL}/storage/v1/object/public/${REMSDIGI_CONFIG.PROOF_BUCKET}/${path}`;
+    }
+
+    async function submitOrder(e) {
+      e.preventDefault();
+      const email = document.getElementById("customerEmail").value.trim().toLowerCase();
+      const errEl = document.getElementById("checkoutErrorText");
+      errEl.classList.add("hidden");
+
+      if (!email || !proofFileObj) {
+        errEl.textContent = "Gmail dan foto bukti transfer wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      const btn = document.getElementById("payButton");
+      btn.disabled = true;
+      btn.textContent = "Mengirim Pesanan...";
+
+      const orderCode = "orderan" + Math.floor(1000 + Math.random() * 9000);
+      const totalAmount = checkoutItems.reduce((s, x) => s + x.price * x.quantity, 0);
+      const methodObj = PAYMENT_METHODS.find((m) => m.id === selectedPayment) || PAYMENT_METHODS[0];
+
+      let proofUrl = "";
+      try {
+        proofUrl = await uploadProofToSupabase(orderCode, proofFileObj);
+      } catch (_) {}
+
+      const record = {
+        order_code: orderCode,
+        customer_email: email,
+        payment_method: methodObj.label,
+        items: checkoutItems,
+        total_amount: totalAmount,
+        status: "Menunggu Verifikasi",
+        proof_image_url: proofUrl,
+        admin_note: "",
+        created_at: new Date().toISOString()
+      };
+
+      // Simpan ke Supabase orders jika dikonfigurasi
+      if (REMSDIGI_CONFIG.SUPABASE_URL && REMSDIGI_CONFIG.SUPABASE_ANON_KEY) {
+        try {
+          await fetch(`${REMSDIGI_CONFIG.SUPABASE_URL}/rest/v1/${REMSDIGI_CONFIG.ORDERS_TABLE}`, {
+            method: "POST",
+            headers: {
+              apikey: REMSDIGI_CONFIG.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${REMSDIGI_CONFIG.SUPABASE_ANON_KEY}`,
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify(record)
+          });
+        } catch (_) {}
+      }
+
+      // Kirim notifikasi ke endpoint backend Telegram (jika ada)
+      if (REMSDIGI_CONFIG.ORDER_WEBHOOK_ENDPOINT) {
+        try {
+          const fd = new FormData();
+          fd.append("orderCode", orderCode);
+          fd.append("customerEmail", email);
+          fd.append("paymentMethod", methodObj.label);
+          fd.append("items", JSON.stringify(checkoutItems));
+          fd.append("totalAmount", String(totalAmount));
+          fd.append("proofImage", proofFileObj);
+          await fetch(REMSDIGI_CONFIG.ORDER_WEBHOOK_ENDPOINT, { method: "POST", body: fd });
+        } catch (_) {}
+      }
+
+      // Cadangan lokal browser
+      const localHistory = JSON.parse(localStorage.getItem("remsdigi_orders_backup") || "[]");
+      localHistory.unshift(record);
+      localStorage.setItem("remsdigi_orders_backup", JSON.stringify(localHistory));
+
+      cart = [];
+      updateCartBadge();
+      proofFileObj = null;
+      document.getElementById("checkoutForm").classList.add("hidden");
+
+      const box = document.getElementById("checkoutSuccessBox");
+      box.innerHTML = `
+        <h3 class="text-2xl font-extrabold text-emerald-700">Pesanan Berhasil Dikirim</h3>
+        <p class="text-sm text-slate-600">Nomor Order Anda:</p>
+        <div class="inline-flex items-center gap-2 rounded-2xl bg-slate-50 px-5 py-3 ring-1 ring-slate-200">
+          <span class="font-mono text-2xl font-black text-blue-700">${orderCode}</span>
+          <button type="button" onclick="copyText('${orderCode}', 'Nomor Order')" class="rounded-lg bg-white px-2.5 py-1 text-xs font-bold ring-1 ring-slate-200">Salin</button>
+        </div>
+        <p class="text-xs text-slate-500">Status: Menunggu Verifikasi • Dikirim ke ${escapeHtml(email)}</p>
+        <div class="pt-2">
+          <button type="button" onclick="openHistoryWith('${escapeHtml(email)}', '${orderCode}')" class="rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white hover:bg-blue-700">
+            Cek di Riwayat
+          </button>
+        </div>
+      `;
+      box.classList.remove("hidden");
+      btn.textContent = "Sudah Bayar";
+      showToast(`Pesanan ${orderCode} dibuat`);
+    }
+
+    function openHistoryWith(email, code) {
+      document.getElementById("historyEmailInput").value = email;
+      document.getElementById("historyCodeInput").value = code;
+      switchView("history");
+      searchHistory();
+    }
+
+    function statusBadge(status) {
+      if (status === "Selesai") return `<span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">Selesai</span>`;
+      if (status === "Diproses") return `<span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 ring-1 ring-blue-200">Diproses</span>`;
+      if (status === "Ditolak") return `<span class="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200">Ditolak</span>`;
+      return `<span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200">Menunggu Verifikasi</span>`;
+    }
+
+    async function searchHistory() {
+      const email = (document.getElementById("historyEmailInput").value || "").trim().toLowerCase();
+      const code = (document.getElementById("historyCodeInput").value || "").trim().toLowerCase();
+      const resultsEl = document.getElementById("historyResults");
+      resultsEl.innerHTML = `<div class="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Memuat riwayat...</div>`;
+
+      let rows = [];
+      if (REMSDIGI_CONFIG.SUPABASE_URL && REMSDIGI_CONFIG.SUPABASE_ANON_KEY) {
+        try {
+          const url = new URL(`${REMSDIGI_CONFIG.SUPABASE_URL}/rest/v1/${REMSDIGI_CONFIG.ORDERS_TABLE}`);
+          url.searchParams.set("select", "*");
+          url.searchParams.set("order", "created_at.desc");
+          if (email) url.searchParams.set("customer_email", `eq.${email}`);
+          if (code) url.searchParams.set("order_code", `ilike.*${code}*`);
+          const res = await fetch(url.toString(), {
+            headers: {
+              apikey: REMSDIGI_CONFIG.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${REMSDIGI_CONFIG.SUPABASE_ANON_KEY}`
+            }
+          });
+          if (res.ok) rows = await res.json();
+        } catch (_) {}
+      }
+
+      if (!rows.length) {
+        const localHistory = JSON.parse(localStorage.getItem("remsdigi_orders_backup") || "[]");
+        rows = localHistory.filter((r) => {
+          const okE = !email || (r.customer_email || "").toLowerCase() === email;
+          const okC = !code || (r.order_code || "").toLowerCase().includes(code);
+          return okE && okC;
+        });
+      }
+
+      if (!rows.length) {
+        resultsEl.innerHTML = `<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">Tidak ada pesanan ditemukan.</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = rows
+        .map(
+          (r) => `
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-base font-black text-slate-900">${escapeHtml(r.order_code)}</span>
+                  ${statusBadge(r.status)}
+                </div>
+                <span class="text-sm font-extrabold text-blue-700">${rupiah(r.total_amount)}</span>
+              </div>
+              <div class="text-xs text-slate-500">Gmail: ${escapeHtml(r.customer_email)} • ${escapeHtml(r.payment_method || "")}</div>
+              <div class="space-y-1.5">
+                ${(r.items || [])
+                  .map(
+                    (it) => `<div class="rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800">${escapeHtml(it.productName)} — ${escapeHtml(it.variantLabel)} (x${it.quantity || 1})${it.target ? ` • ${escapeHtml(it.target)}` : ""}</div>`
+                  )
+                  .join("")}
+              </div>
+              ${
+                r.status === "Selesai"
+                  ? `<div class="rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                       ${escapeHtml(r.admin_note || "Pesanan selesai! Silakan cek kotak masuk atau folder spam Gmail Anda.")}
+                     </div>`
+                  : ""
+              }
+            </div>
+          `
+        )
+        .join("");
+    }
+
+    init();
+  </script>
+</body>
+</html>
